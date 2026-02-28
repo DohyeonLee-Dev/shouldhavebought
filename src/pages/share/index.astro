@@ -1,0 +1,57 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { ASSETS } from '../../data/assets';
+
+const url = Astro.url;
+const assetKey = url.searchParams.get('a') || 'bitcoin';
+const date = url.searchParams.get('d') || '2020-01-01';
+const value = url.searchParams.get('v') || '0';
+const gain = url.searchParams.get('g') || '0';
+
+const asset = ASSETS[assetKey];
+const assetName = asset?.name || 'Unknown';
+const badge = asset?.badge || '???';
+
+const title = `$1,000 in ${assetName} → $${parseInt(value).toLocaleString('en-US')} | Should Have Bought`;
+const description = `If I invested $1,000 in ${assetName} on ${date}, it would be worth $${parseInt(value).toLocaleString('en-US')} today. That's +${gain}%. Calculate your regret.`;
+const ogUrl = new URL(`/api/og/share?a=${assetKey}&v=${value}&g=${gain}`, Astro.site || 'https://shouldhavebought.com').toString();
+---
+
+<Layout title={title} description={description} ogImage={ogUrl}>
+  <div id="app" class="visible" style="padding-top: 5rem;">
+    <header>
+      <h1>SHOULD HAVE BOUGHT</h1>
+      <div class="subtitle">
+        <span>someone shared their regret with you.</span>
+      </div>
+    </header>
+
+    <div class="receipt">
+      <div class="result-meta">
+        <span>{new Date(date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} → Today</span>
+        <span class="asset-badge">{badge}</span>
+      </div>
+      <div id="result-value" style={`color: ${parseFloat(gain) >= 0 ? 'var(--green)' : 'var(--red)'};`}>
+        ${parseInt(value).toLocaleString('en-US')}
+      </div>
+      <div id="result-gain">
+        <span class={parseFloat(gain) >= 0 ? 'gain-pos' : 'gain-neg'}>
+          {parseFloat(gain) >= 0 ? '+' : ''}{gain}%
+        </span>
+      </div>
+
+      <div style="text-align: center; margin-top: 2rem;">
+        <a href="/" style="display: inline-block; padding: 0.85rem 2rem; border: 2px solid var(--green); color: var(--green); font-family: 'VT323', monospace; font-size: 1.4rem; letter-spacing: 0.12em; text-decoration: none; border-radius: 6px; transition: all 0.3s;"
+           onmouseover="this.style.background='rgba(0,255,65,0.07)'"
+           onmouseout="this.style.background='transparent'">
+          [ CALCULATE YOUR OWN REGRET ]
+        </a>
+      </div>
+    </div>
+
+    <footer>
+      <div class="warn">Not financial advice. This is a regret calculator.</div>
+      <div>Built with mass FOMO &bull; shouldhavebought.com</div>
+    </footer>
+  </div>
+</Layout>

@@ -1,0 +1,556 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { ASSETS, ASSET_KEYS, PAIN_QUOTES, WALL_EXAMPLES } from '../data/assets';
+---
+
+<Layout>
+  <!-- Boot Screen -->
+  <div id="boot">
+    <div id="boot-inner">
+      <div class="line">SHOULDHAVEBOUGHT TERMINAL v2.0</div>
+      <div class="line">Initializing regret engine...</div>
+      <div class="line">Loading price history... <span class="ok">[OK]</span></div>
+      <div class="line">Connecting to market data... <span class="ok">[OK]</span></div>
+      <div class="line">Calibrating pain sensors... <span class="ok">[OK]</span></div>
+      <div class="line">Activating FOMO module... <span class="fail">[WARNING: MAXIMUM]</span></div>
+      <div class="line">System ready.<span class="cursor">_</span></div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app">
+    <header>
+      <h1>SHOULD HAVE BOUGHT</h1>
+      <div class="subtitle">
+        <span class="typed" id="typed-subtitle"></span>
+      </div>
+    </header>
+
+    <!-- Calculator Panel -->
+    <div class="panel">
+      <div class="input-row">
+        <div class="input-group">
+          <label>Investment Amount</label>
+          <div class="input-wrap">
+            <span class="prefix">$</span>
+            <input type="number" id="amount" value="1000" min="1" step="100">
+          </div>
+        </div>
+        <div class="input-group">
+          <label>Asset</label>
+          <select id="asset">
+            {ASSET_KEYS.map(key => (
+              <option value={key}>{ASSETS[key].name} ({ASSETS[key].badge})</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group full">
+          <label>Buy Date</label>
+          <input type="date" id="buy-date" value="2020-01-01" min="2015-01-01">
+        </div>
+      </div>
+      <button id="calc-btn">[ CALCULATE REGRET ]</button>
+    </div>
+
+    <!-- Results -->
+    <div id="results">
+      <div class="receipt" id="receipt">
+        <div class="result-meta">
+          <span id="result-period"></span>
+          <span class="asset-badge" id="result-badge"></span>
+        </div>
+        <div id="result-value">$0</div>
+        <div id="result-gain"></div>
+        <div class="data-source" id="data-source"></div>
+
+        <!-- Sparkline -->
+        <div id="sparkline-wrap">
+          <canvas id="sparkline"></canvas>
+          <span class="spark-label left" id="spark-start"></span>
+          <span class="spark-label right" id="spark-end"></span>
+        </div>
+
+        <!-- Affiliate CTA -->
+        <a class="affiliate-cta" id="affiliate-cta" href="#" target="_blank" rel="noopener noreferrer" style="display:none;"></a>
+
+        <!-- Pain Meter -->
+        <div class="pain-section">
+          <div class="pain-label">
+            <span>REGRET INTENSITY</span>
+            <span id="pain-pct">0%</span>
+          </div>
+          <div class="pain-bar"><div class="pain-fill" id="pain-fill"></div></div>
+          <div id="pain-quote"></div>
+        </div>
+
+        <!-- Share Buttons -->
+        <div class="share-row">
+          <button class="share-btn" id="share-download">Download PNG</button>
+          <button class="share-btn" id="share-copy">Copy Link</button>
+          <button class="share-btn" id="share-tweet">Tweet</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Wall of Regret -->
+    <div id="wall">
+      <h2>// WALL OF REGRET</h2>
+      <div class="wall-grid" id="wall-grid">
+        {WALL_EXAMPLES.map(ex => (
+          <div class="wall-card" data-asset={ex.asset} data-date={ex.date}>
+            <div class="wc-asset">{ex.label}</div>
+            <div class="wc-date">$1,000 on {ex.dateLabel}</div>
+            <div class="wc-val" data-wall-val>Loading...</div>
+            <div class="wc-gain" data-wall-gain></div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <!-- Email Capture -->
+    <div class="email-section">
+      <h3>// WEEKLY REGRET REPORT</h3>
+      <p>Get a weekly roundup of what you should have bought. Assets trending up, patterns detected, maximum pain delivered to your inbox.</p>
+      <div class="email-row" id="email-form">
+        <input type="email" id="email-input" placeholder="your@email.com">
+        <button id="email-btn">SUBSCRIBE</button>
+      </div>
+      <div class="email-success" id="email-success">Subscribed. Prepare for regret.</div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+      <div class="warn">Not financial advice. This is a regret calculator.</div>
+      <div>Built with mass FOMO &bull; shouldhavebought.com</div>
+    </footer>
+  </div>
+</Layout>
+
+<script>
+  import { fetchPrices, interpolatePrice, sliceSeries, fmt, fmtFull } from '../scripts/api-client';
+  import { ASSETS, ASSET_KEYS, PAIN_QUOTES, WALL_EXAMPLES } from '../data/assets';
+  import type { PricePoint } from '../scripts/api-client';
+
+  // ── Boot Sequence ──
+  const bootEl = document.getElementById('boot')!;
+  const bootLines = bootEl.querySelectorAll('.line');
+  let lineIdx = 0;
+
+  function showNextLine() {
+    if (lineIdx < bootLines.length) {
+      bootLines[lineIdx].classList.add('show');
+      lineIdx++;
+      setTimeout(showNextLine, 250 + Math.random() * 200);
+    } else {
+      setTimeout(() => {
+        bootEl.classList.add('done');
+        document.getElementById('app')!.classList.add('visible');
+      }, 600);
+    }
+  }
+  showNextLine();
+
+  // ── Typed Subtitle ──
+  const subtitleText = "the opportunity cost calculator that hurts.";
+  const typedEl = document.getElementById('typed-subtitle')!;
+  let charIdx = 0;
+
+  function typeNext() {
+    if (charIdx < subtitleText.length) {
+      typedEl.textContent = subtitleText.slice(0, charIdx + 1);
+      charIdx++;
+      setTimeout(typeNext, 35 + Math.random() * 25);
+    }
+  }
+
+  setTimeout(typeNext, 2200);
+
+  // ── DOM Refs ──
+  const amountInput = document.getElementById('amount') as HTMLInputElement;
+  const assetSelect = document.getElementById('asset') as HTMLSelectElement;
+  const dateInput = document.getElementById('buy-date') as HTMLInputElement;
+  const calcBtn = document.getElementById('calc-btn')!;
+  const resultsEl = document.getElementById('results')!;
+  const receiptEl = document.getElementById('receipt')!;
+  const resultPeriod = document.getElementById('result-period')!;
+  const resultBadge = document.getElementById('result-badge')!;
+  const resultValue = document.getElementById('result-value')!;
+  const resultGain = document.getElementById('result-gain')!;
+  const dataSource = document.getElementById('data-source')!;
+  const sparkCanvas = document.getElementById('sparkline') as HTMLCanvasElement;
+  const sparkStart = document.getElementById('spark-start')!;
+  const sparkEnd = document.getElementById('spark-end')!;
+  const affiliateCta = document.getElementById('affiliate-cta') as HTMLAnchorElement;
+  const painPct = document.getElementById('pain-pct')!;
+  const painFill = document.getElementById('pain-fill')!;
+  const painQuote = document.getElementById('pain-quote')!;
+  const shareDownload = document.getElementById('share-download')!;
+  const shareCopy = document.getElementById('share-copy')!;
+  const shareTweet = document.getElementById('share-tweet')!;
+
+  // ── Price data cache per session ──
+  const priceCache: Record<string, { points: PricePoint[]; source: string }> = {};
+
+  async function getPriceData(assetKey: string) {
+    if (priceCache[assetKey]) return priceCache[assetKey];
+    const asset = ASSETS[assetKey];
+    const result = await fetchPrices(assetKey, asset.symbol);
+    priceCache[assetKey] = result;
+    return result;
+  }
+
+  // ── Calculate ──
+  let lastResult: { asset: string; amount: number; date: string; value: number; gain: number } | null = null;
+
+  calcBtn.addEventListener('click', calculate);
+
+  async function calculate() {
+    const amount = parseFloat(amountInput.value) || 1000;
+    const assetKey = assetSelect.value;
+    const buyDateStr = dateInput.value;
+    const asset = ASSETS[assetKey];
+
+    if (!buyDateStr) return;
+
+    calcBtn.classList.add('loading');
+    calcBtn.textContent = '[ ACCESSING MARKET DATA... ]';
+
+    try {
+      const { points, source } = await getPriceData(assetKey);
+      if (!points.length) {
+        calcBtn.textContent = '[ NO DATA AVAILABLE ]';
+        setTimeout(() => {
+          calcBtn.classList.remove('loading');
+          calcBtn.textContent = '[ CALCULATE REGRET ]';
+        }, 2000);
+        return;
+      }
+
+      const buyDate = new Date(buyDateStr);
+      const now = new Date();
+      const buyPrice = interpolatePrice(points, buyDate);
+      const nowPrice = interpolatePrice(points, now);
+
+      if (!buyPrice || !nowPrice) {
+        calcBtn.textContent = '[ DATE OUT OF RANGE ]';
+        setTimeout(() => {
+          calcBtn.classList.remove('loading');
+          calcBtn.textContent = '[ CALCULATE REGRET ]';
+        }, 2000);
+        return;
+      }
+
+      const units = amount / buyPrice;
+      const currentValue = units * nowPrice;
+      const gainDollar = currentValue - amount;
+      const gainPct = ((currentValue - amount) / amount) * 100;
+
+      lastResult = { asset: assetKey, amount, date: buyDateStr, value: currentValue, gain: gainPct };
+
+      // Show results
+      resultsEl.classList.add('show');
+      receiptEl.classList.toggle('neg', gainDollar < 0);
+
+      // Meta
+      const buyDateFmt = buyDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      resultPeriod.textContent = `${buyDateFmt} → Today`;
+      resultBadge.textContent = asset.badge;
+
+      // Data source indicator
+      if (source === 'api') {
+        dataSource.textContent = 'Live market data via Twelve Data';
+        dataSource.className = 'data-source';
+      } else if (source === 'cache') {
+        dataSource.textContent = 'Cached market data';
+        dataSource.className = 'data-source';
+      } else {
+        dataSource.textContent = 'Estimated data (API unavailable)';
+        dataSource.className = 'data-source fallback';
+      }
+
+      // Animated counter
+      animateValue(resultValue, currentValue);
+
+      // Gain/loss
+      const sign = gainPct >= 0 ? '+' : '';
+      resultGain.innerHTML = `<span class="${gainPct >= 0 ? 'gain-pos' : 'gain-neg'}">${sign}${gainPct.toFixed(1)}% (${sign}${fmtFull(gainDollar)})</span>`;
+
+      // Sparkline
+      const series = sliceSeries(points, buyDate, now);
+      drawSparkline(series, amount, buyPrice);
+      sparkStart.textContent = buyDateFmt;
+      sparkEnd.textContent = now.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+      // Affiliate CTA
+      if (asset.affiliateUrl && asset.affiliateLabel) {
+        affiliateCta.href = asset.affiliateUrl;
+        affiliateCta.textContent = `Don't miss the next one → ${asset.affiliateLabel}`;
+        affiliateCta.style.display = 'block';
+      } else {
+        affiliateCta.style.display = 'none';
+      }
+
+      // Pain meter
+      const painLevel = Math.min(100, Math.log10(Math.max(1, Math.abs(gainDollar))) * 20);
+      painPct.textContent = Math.round(painLevel) + '%';
+      painFill.style.width = painLevel + '%';
+
+      const hue = painLevel < 50 ? 120 - painLevel * 2 : 60 - painLevel;
+      painFill.style.background = `linear-gradient(90deg, hsl(${Math.max(0, hue)}, 100%, 45%), hsl(${Math.max(0, hue - 20)}, 100%, 40%))`;
+
+      // Pain quote
+      let quote = PAIN_QUOTES[0][1];
+      for (const [threshold, text] of PAIN_QUOTES) {
+        if (Math.abs(gainDollar) >= threshold) quote = text;
+        else break;
+      }
+      painQuote.textContent = `"${quote}"`;
+      painQuote.classList.add('show');
+
+      // Glitch effect
+      resultValue.classList.add('glitch');
+      setTimeout(() => resultValue.classList.remove('glitch'), 350);
+
+      // Scroll to results
+      resultsEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    } catch (err) {
+      console.error('Calculation error:', err);
+      calcBtn.textContent = '[ ERROR — TRY AGAIN ]';
+    } finally {
+      setTimeout(() => {
+        calcBtn.classList.remove('loading');
+        calcBtn.textContent = '[ CALCULATE REGRET ]';
+      }, 1500);
+    }
+  }
+
+  // ── Animated Counter ──
+  function animateValue(el: HTMLElement, target: number) {
+    const duration = 1200;
+    const start = performance.now();
+    const startVal = 0;
+
+    function tick(now: number) {
+      const elapsed = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = startVal + (target - startVal) * eased;
+      el.textContent = fmt(current);
+      if (progress < 1) requestAnimationFrame(tick);
+      else el.textContent = fmt(target);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ── Sparkline ──
+  function drawSparkline(series: PricePoint[], amount: number, buyPrice: number) {
+    const canvas = sparkCanvas;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.parentElement!.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+
+    const ctx = canvas.getContext('2d')!;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, rect.width, rect.height);
+
+    if (series.length < 2) return;
+
+    const values = series.map(s => (amount / buyPrice) * s.price);
+    const min = Math.min(...values) * 0.95;
+    const max = Math.max(...values) * 1.05;
+    const range = max - min || 1;
+    const w = rect.width;
+    const h = rect.height;
+    const pad = 2;
+
+    // Fill gradient
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    const lastVal = values[values.length - 1];
+    const isUp = lastVal >= amount;
+
+    if (isUp) {
+      grad.addColorStop(0, 'rgba(0,255,65,0.15)');
+      grad.addColorStop(1, 'rgba(0,255,65,0)');
+    } else {
+      grad.addColorStop(0, 'rgba(255,51,68,0.15)');
+      grad.addColorStop(1, 'rgba(255,51,68,0)');
+    }
+
+    ctx.beginPath();
+    for (let i = 0; i < values.length; i++) {
+      const x = pad + (i / (values.length - 1)) * (w - 2 * pad);
+      const y = h - pad - ((values[i] - min) / range) * (h - 2 * pad);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+
+    // Fill
+    const lastX = pad + (w - 2 * pad);
+    ctx.lineTo(lastX, h);
+    ctx.lineTo(pad, h);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Stroke
+    ctx.beginPath();
+    for (let i = 0; i < values.length; i++) {
+      const x = pad + (i / (values.length - 1)) * (w - 2 * pad);
+      const y = h - pad - ((values[i] - min) / range) * (h - 2 * pad);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = isUp ? '#00ff41' : '#ff3344';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Investment line
+    const investY = h - pad - ((amount - min) / range) * (h - 2 * pad);
+    ctx.beginPath();
+    ctx.setLineDash([4, 4]);
+    ctx.moveTo(pad, investY);
+    ctx.lineTo(w - pad, investY);
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // ── Wall of Regret — Precompute ──
+  async function populateWall() {
+    const cards = document.querySelectorAll('.wall-card');
+
+    for (let i = 0; i < WALL_EXAMPLES.length; i++) {
+      const ex = WALL_EXAMPLES[i];
+      const card = cards[i];
+      if (!card) continue;
+
+      try {
+        const { points } = await getPriceData(ex.asset);
+        const buyDate = new Date(ex.date);
+        const now = new Date();
+        const buyPrice = interpolatePrice(points, buyDate);
+        const nowPrice = interpolatePrice(points, now);
+
+        if (buyPrice && nowPrice) {
+          const value = (1000 / buyPrice) * nowPrice;
+          const gain = ((value - 1000) / 1000) * 100;
+          const valEl = card.querySelector('[data-wall-val]')!;
+          const gainEl = card.querySelector('[data-wall-gain]')!;
+          valEl.textContent = fmt(value);
+          gainEl.textContent = `+${gain.toFixed(0)}%`;
+        }
+      } catch {
+        const valEl = card.querySelector('[data-wall-val]')!;
+        valEl.textContent = 'N/A';
+      }
+
+      // Click to auto-fill calculator
+      card.addEventListener('click', () => {
+        assetSelect.value = ex.asset;
+        dateInput.value = ex.date;
+        amountInput.value = '1000';
+        calculate();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+  }
+
+  populateWall();
+
+  // ── Share: Download PNG ──
+  shareDownload.addEventListener('click', async () => {
+    try {
+      const { toPng } = await import('html-to-image');
+      const dataUrl = await toPng(receiptEl, {
+        backgroundColor: '#030a03',
+        pixelRatio: 2,
+      });
+      const link = document.createElement('a');
+      link.download = 'should-have-bought.png';
+      link.href = dataUrl;
+      link.click();
+    } catch (err) {
+      console.error('PNG generation failed:', err);
+      shareDownload.textContent = 'Failed';
+      setTimeout(() => { shareDownload.textContent = 'Download PNG'; }, 2000);
+    }
+  });
+
+  // ── Share: Copy Link ──
+  shareCopy.addEventListener('click', async () => {
+    if (!lastResult) return;
+    const params = new URLSearchParams({
+      a: lastResult.asset,
+      d: lastResult.date,
+      v: String(Math.round(lastResult.value)),
+      g: lastResult.gain.toFixed(1),
+    });
+    const shareUrl = `${window.location.origin}/share?${params}`;
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      shareCopy.textContent = 'Copied!';
+      shareCopy.classList.add('copied');
+      setTimeout(() => {
+        shareCopy.textContent = 'Copy Link';
+        shareCopy.classList.remove('copied');
+      }, 2000);
+    } catch {
+      // Fallback
+      const ta = document.createElement('textarea');
+      ta.value = shareUrl;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      shareCopy.textContent = 'Copied!';
+      shareCopy.classList.add('copied');
+      setTimeout(() => {
+        shareCopy.textContent = 'Copy Link';
+        shareCopy.classList.remove('copied');
+      }, 2000);
+    }
+  });
+
+  // ── Share: Tweet ──
+  shareTweet.addEventListener('click', () => {
+    if (!lastResult) return;
+    const asset = ASSETS[lastResult.asset];
+    const text = `If I had put $${Math.round(lastResult.amount).toLocaleString()} into ${asset.name} on ${lastResult.date}, I'd have ${fmt(lastResult.value)} today. That's +${lastResult.gain.toFixed(0)}%.\n\nCalculate your regret:`;
+    const url = window.location.origin;
+    window.open(
+      `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
+      '_blank',
+      'width=600,height=400'
+    );
+  });
+
+  // ── Email Capture ──
+  const emailBtn = document.getElementById('email-btn')!;
+  const emailInput = document.getElementById('email-input') as HTMLInputElement;
+  const emailSuccess = document.getElementById('email-success')!;
+
+  emailBtn.addEventListener('click', () => {
+    const email = emailInput.value.trim();
+    if (!email || !email.includes('@')) return;
+
+    // Store locally for now (integrate with Buttondown/Resend later)
+    const subs = JSON.parse(localStorage.getItem('shb_subscribers') || '[]');
+    subs.push({ email, ts: Date.now() });
+    localStorage.setItem('shb_subscribers', JSON.stringify(subs));
+
+    (document.getElementById('email-form')! as HTMLElement).style.display = 'none';
+    emailSuccess.style.display = 'block';
+  });
+
+  // ── Set max date to today ──
+  const today = new Date().toISOString().split('T')[0];
+  dateInput.setAttribute('max', today);
+</script>
